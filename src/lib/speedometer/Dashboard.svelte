@@ -36,6 +36,11 @@
 		speedometerHref,
 		toggleHidden
 	} from '#lib/speedometer/state.js';
+	import {
+		fetchSpeedometerSnapshot,
+		snapshotCovers,
+		snapshotMeasurements
+	} from '#lib/speedometer/snapshot.js';
 	import { signaturesForTests, type SpeedometerSuite } from '#lib/speedometer/suite.js';
 	import { buildComparisonTable } from '#lib/speedometer/table.js';
 
@@ -85,16 +90,40 @@
 			: undefined
 	);
 
-	const signatures = resource((signal) =>
-		loadSignatures(os, repository, signal, { suite: suite.suite, safariPlatform, releasePlatform })
+	const snapshotTests = $derived(suite.snapshot ? suite.tests([]) : []);
+	const tableFromSnapshot = $derived(
+		!!suite.snapshot && snapshotCovers(snapshotTests, TABLE_WINDOW_DAYS, repository, replicates)
 	);
+	const chartFromSnapshot = $derived(
+		!!suite.snapshot && snapshotCovers([subtest], range, repository, replicates)
+	);
+	// The snapshot holds only mozilla-central, so a chart drawn from it still
+	// reads Firefox Release from Treeherder, which needs the signatures.
+	const needSignatures = $derived(
+		!tableFromSnapshot || !chartFromSnapshot || view.subtestCharts || !!releasePlatform
+	);
+
+	const signatures = resource(async (signal) => {
+		if (!needSignatures) return [];
+		return loadSignatures(os, repository, signal, {
+			suite: suite.suite,
+			safariPlatform,
+			releasePlatform
+		});
+	});
 
 	// Which tests there are, and how each is named, can depend on the
 	// signatures: Speedometer Experimental discovers both.
 	const tests = $derived(suite.tests(signatures.value ?? []));
 	const naming = $derived(suite.naming(signatures.value ?? []));
 
+	const snapshotFilter = $derived({ platforms: platform.platforms, safariPlatform });
+
 	const tableData = resource(async (signal) => {
+		if (tableFromSnapshot) {
+			const filter = { ...snapshotFilter, tests: snapshotTests, days: TABLE_WINDOW_DAYS };
+			return snapshotMeasurements(await fetchSpeedometerSnapshot(), filter);
+		}
 		const all = signatures.value;
 		if (!all) return [];
 		// The table has no Firefox Release column: Release runs about once a
@@ -106,6 +135,24 @@
 	});
 
 	const chartData = resource(async (signal) => {
+		if (chartFromSnapshot) {
+			const filter = { ...snapshotFilter, tests: [subtest], days: range };
+			const release = (signatures.value ?? []).filter(
+				(sig) => sig.repository === 'mozilla-release'
+			);
+			const [central, releaseRows] = await Promise.all([
+				fetchSpeedometerSnapshot().then((rows) => snapshotMeasurements(rows, filter)),
+				release.length
+					? loadMeasurements(
+							signaturesForTests(suite, release, [subtest]),
+							range,
+							replicates,
+							signal
+						)
+					: Promise.resolve([])
+			]);
+			return [...central, ...releaseRows];
+		}
 		const all = signatures.value;
 		if (!all) return [];
 		return loadMeasurements(signaturesForTests(suite, all, [subtest]), range, replicates, signal);
