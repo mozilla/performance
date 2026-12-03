@@ -90,7 +90,7 @@
 	const chartData = resource(async (signal) => {
 		const all = signatures.value;
 		if (!all) return [];
-		return loadJetStreamSeries(chartSignatures(all, selectedTest), range, signal);
+		return loadJetStreamSeries(chartSignatures(all, selectedTest), range, false, signal);
 	});
 
 	const alertData = resource(async (signal) => {
