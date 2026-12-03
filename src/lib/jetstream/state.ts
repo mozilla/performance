@@ -26,6 +26,12 @@ export const jetStreamSchema = {
 	allAlerts: bool(false),
 	/** Series labels hidden by clicking the chart legend. */
 	hide: stringSet(),
+	/** Job Debug: chart every replicate rather than one summary per job. */
+	replicates: bool(false),
+	/** Job Debug: selected browser. Empty means "first with data". */
+	browser: str(''),
+	/** Job Debug: isolated machine. Empty means "all machines". */
+	machine: str(''),
 
 	filter: str(''),
 
@@ -41,6 +47,9 @@ export interface JetStreamState {
 	alerts: boolean;
 	allAlerts: boolean;
 	hide: ReadonlySet<string>;
+	replicates: boolean;
+	browser: string;
+	machine: string;
 	filter: string;
 	sort: string;
 	dir: 'asc' | 'desc';

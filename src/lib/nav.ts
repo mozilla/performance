@@ -23,7 +23,15 @@ export const NAV: NavItem[] = [
 			{ label: 'Accessibility', href: '/speedometer-a11y', icon: 'fa-solid fa-arrow-right' }
 		]
 	},
-	{ label: 'JetStream', href: '/jetstream', icon: 'fa-solid fa-wind' },
+	{
+		label: 'JetStream',
+		href: '/jetstream',
+		icon: 'fa-solid fa-wind',
+
+		children: [
+			{ label: 'Job Debug', href: '/jetstream_job_debug', icon: 'fa-solid fa-arrow-right' }
+		]
+	},
 	{
 		label: 'Android',
 		href: '/android',
