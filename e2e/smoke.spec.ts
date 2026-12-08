@@ -200,3 +200,21 @@ test('a chart page survives being driven faster than it can load', async ({ page
 		'true'
 	);
 });
+
+test('the profile comparison link shows only on the platforms its job runs on', async ({
+	page
+}) => {
+	const link = page.getByRole('link', { name: 'Comparison Report' });
+
+	for (const path of ['/speedometer', '/speedometer-experimental', '/speedometer-a11y']) {
+		for (const os of ['windows', 'windows-hwref']) {
+			await page.goto(`${path}?os=${os}`);
+			await waitForLoaded(page);
+			await expect(link).toHaveAttribute('href', /compare-benchmark\/\?names%5B%5D=Chrome/);
+		}
+
+		await page.goto(`${path}?os=linux`);
+		await waitForLoaded(page);
+		await expect(link).toHaveCount(0);
+	}
+});

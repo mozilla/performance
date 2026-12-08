@@ -92,6 +92,7 @@ export const SPEEDOMETER_EXPERIMENTAL: SpeedometerSuite = {
 	// No Safari: the suite does not run it.
 	browsers: ['firefox', 'firefox-nar', 'chrome', 'car'],
 	alerts: false,
+	profileTest: EXPERIMENTAL_SUITE,
 	annotations: [
 		{
 			date: '2026-09-29T17:44:27Z',

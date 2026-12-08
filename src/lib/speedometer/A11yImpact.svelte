@@ -4,6 +4,7 @@
 	import Chart from '#lib/components/Chart.svelte';
 	import ComparisonTable from '#lib/components/ComparisonTable.svelte';
 	import PlatformPicker from '#lib/components/PlatformPicker.svelte';
+	import ProfileComparisonLink from '#lib/components/ProfileComparisonLink.svelte';
 	import RangePicker from '#lib/components/RangePicker.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { perfherderGraphsUrl, pushlogUrl } from '#lib/api/treeherder.js';
@@ -31,6 +32,7 @@
 		type SelectedPoint,
 		selectionIsLive
 	} from '#lib/speedometer/selection.js';
+	import { profileComparisonUrl } from '#lib/speedometer/profiles.js';
 	import {
 		parseSpeedometerState,
 		type SpeedometerState,
@@ -157,6 +159,8 @@
 
 	const loading = $derived(signatures.loading || chartData.loading);
 	const failure = $derived(signatures.error ?? chartData.error);
+
+	const profilesUrl = $derived(profileComparisonUrl(A11Y_SUITE, view.os));
 </script>
 
 <svelte:head
@@ -168,7 +172,13 @@
 		How much slower each browser runs Speedometer 3 with accessibility enabled.
 	</p>
 
-	<PlatformPicker platforms={A11Y_PLATFORMS} selected={view.os} href={(os) => href({ os })} />
+	<div class="header">
+		<div></div>
+		<PlatformPicker platforms={A11Y_PLATFORMS} selected={view.os} href={(os) => href({ os })} />
+		{#if profilesUrl}
+			<div class="header-aside"><ProfileComparisonLink href={profilesUrl} /></div>
+		{/if}
+	</div>
 
 	<h3 class="chart-title">
 		{#if perfherderUrl}
@@ -294,5 +304,32 @@
 		font-family: sans-serif;
 		color: var(--danger);
 		padding: var(--space-8) 0;
+	}
+
+	.header {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: start;
+		gap: var(--space-5);
+		width: 100%;
+		max-width: var(--content-max);
+	}
+
+	.header-aside {
+		justify-self: end;
+		padding-top: var(--space-2);
+	}
+
+	@media (max-width: 1100px) {
+		.header {
+			grid-template-columns: 1fr;
+			gap: 0;
+		}
+
+		.header-aside {
+			--comparison-align: center;
+			justify-self: center;
+			padding: 0 0 var(--space-5);
+		}
 	}
 </style>

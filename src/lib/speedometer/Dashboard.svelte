@@ -4,6 +4,7 @@
 	import Chart from '#lib/components/Chart.svelte';
 	import ComparisonTable from '#lib/components/ComparisonTable.svelte';
 	import PlatformPicker from '#lib/components/PlatformPicker.svelte';
+	import ProfileComparisonLink from '#lib/components/ProfileComparisonLink.svelte';
 	import RangePicker from '#lib/components/RangePicker.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import ToggleChip from '#lib/components/ToggleChip.svelte';
@@ -41,6 +42,7 @@
 		snapshotCovers,
 		snapshotMeasurements
 	} from '#lib/speedometer/snapshot.js';
+	import { profileComparisonUrl } from '#lib/speedometer/profiles.js';
 	import { signaturesForTests, type SpeedometerSuite } from '#lib/speedometer/suite.js';
 	import { buildComparisonTable } from '#lib/speedometer/table.js';
 
@@ -253,6 +255,10 @@
 		return seen.size > 0 ? suite.perfherderUrl([...seen.values()]) : null;
 	});
 
+	const profilesUrl = $derived(
+		suite.profileTest ? profileComparisonUrl(suite.profileTest, view.os) : null
+	);
+
 	const title = $derived(
 		`${naming.label(view.subtest)} (${naming.lowerIsBetter(view.subtest) ? 'lower' : 'higher'} is better)`
 	);
@@ -268,7 +274,13 @@
 		<p class="description">{suite.description}</p>
 	{/if}
 
-	<PlatformPicker platforms={suite.platforms} selected={view.os} href={(os) => href({ os })} />
+	<div class="header">
+		<div></div>
+		<PlatformPicker platforms={suite.platforms} selected={view.os} href={(os) => href({ os })} />
+		{#if profilesUrl}
+			<div class="header-aside"><ProfileComparisonLink href={profilesUrl} /></div>
+		{/if}
+	</div>
 
 	<h3 class="chart-title">
 		{#if perfherderUrl}
@@ -455,6 +467,33 @@
 
 	.subtest-toggle {
 		margin: var(--space-5) 0;
+	}
+
+	.header {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: start;
+		gap: var(--space-5);
+		width: 100%;
+		max-width: var(--content-max);
+	}
+
+	.header-aside {
+		justify-self: end;
+		padding-top: var(--space-2);
+	}
+
+	@media (max-width: 1100px) {
+		.header {
+			grid-template-columns: 1fr;
+			gap: 0;
+		}
+
+		.header-aside {
+			--comparison-align: center;
+			justify-self: center;
+			padding: 0 0 var(--space-5);
+		}
 	}
 
 	.button {
