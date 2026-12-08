@@ -54,6 +54,11 @@ export interface SpeedometerSuite {
 	annotations?: readonly ChartAnnotation[];
 	/** Where the chart title links. */
 	perfherderUrl(series: readonly PerfherderSeries[]): string;
+	/**
+	 * The test name of the `*-native-profiling-vs-custom-car` A/B job whose
+	 * latest Chrome and Firefox profiles the page links to.
+	 */
+	profileTest?: string;
 }
 
 /** The signatures behind some set of a suite's tests. */
@@ -79,6 +84,7 @@ export const SPEEDOMETER3: SpeedometerSuite = {
 	naming: () => SPEEDOMETER_NAMING,
 	alerts: true,
 	snapshot: true,
+	profileTest: 'speedometer3',
 	perfherderUrl: (series) =>
 		perfherderGraphsUrl(series.map((each) => ({ ...each, framework: SPEEDOMETER_FRAMEWORK })))
 };
