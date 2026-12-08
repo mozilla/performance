@@ -165,6 +165,13 @@ export interface NavBenchAnnotation extends ChartAnnotation {
 
 export const NAVBENCH_ANNOTATIONS: readonly NavBenchAnnotation[] = [
 	{
+		date: '2026-12-04T14:37:23Z',
+		label: 'Bug 2083786',
+		description:
+			'Updated browsertime to 29.4.0+ (relanded after backouts; it was briefly in on Dec 1)',
+		url: 'https://bugzilla.mozilla.org/show_bug.cgi?id=2083786'
+	},
+	{
 		date: '2026-11-13T23:43:10Z',
 		label: 'Bug 2084985',
 		description:
