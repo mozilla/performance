@@ -90,7 +90,8 @@ export async function loadJetStreamSignatures(
 export async function loadJetStreamSeries(
 	signatures: Parameters<typeof loadMeasurements>[0],
 	days: number,
+	replicates: boolean,
 	signal?: AbortSignal
 ) {
-	return loadMeasurements(signatures, days, false, signal, JETSTREAM_FRAMEWORK);
+	return loadMeasurements(signatures, days, replicates, signal, JETSTREAM_FRAMEWORK);
 }

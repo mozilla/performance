@@ -38,7 +38,8 @@
 		testsIn,
 		toMeasurements
 	} from '#lib/jetstream/data.js';
-	import { FILTER_PRESETS, filterTests } from '#lib/jetstream/filter.js';
+	import { filterTests } from '#lib/jetstream/filter.js';
+	import TestFilter from '#lib/jetstream/TestFilter.svelte';
 	import { jetStreamHref, type JetStreamState, parseJetStreamState } from '#lib/jetstream/state.js';
 	import { toggleHidden } from '#lib/speedometer/state.js';
 
@@ -90,7 +91,7 @@
 	const chartData = resource(async (signal) => {
 		const all = signatures.value;
 		if (!all) return [];
-		return loadJetStreamSeries(chartSignatures(all, selectedTest), range, signal);
+		return loadJetStreamSeries(chartSignatures(all, selectedTest), range, false, signal);
 	});
 
 	const alertData = resource(async (signal) => {
@@ -256,35 +257,12 @@
 	{:else if snapshot.loading}
 		<Spinner message="Loading breakdown…" />
 	{:else}
-		<div class="filter">
-			<label for="test-filter">Filter tests:</label>
-			<!--
-				`oninput` with replaceState, like every other control here: typing
-				should not push a history entry per keystroke. The value comes from
-				the URL rather than being bound, so the presets below and the back
-				button both drive the box.
-			-->
-			<input
-				id="test-filter"
-				type="search"
-				placeholder="e.g. wasm, crypto, -wasm"
-				title="Comma-separated terms. A term must appear in the test name; prefix with '-' to exclude."
-				value={view.filter}
-				oninput={(event) => apply({ filter: event.currentTarget.value })}
-			/>
-			<span class="presets" data-sveltekit-reset="false">
-				<strong>Presets:</strong>
-				{#each FILTER_PRESETS as preset (preset.label)}
-					<a href={href({ filter: preset.value })} class:active={view.filter === preset.value}>
-						{preset.label}
-					</a>
-				{/each}
-			</span>
-			<span class="count" aria-live="polite">
-				{table.rows.length}
-				{table.rows.length === 1 ? 'test' : 'tests'}
-			</span>
-		</div>
+		<TestFilter
+			value={view.filter}
+			oninput={(filter) => apply({ filter })}
+			presetHref={(filter) => href({ filter })}
+			count={table.rows.length}
+		/>
 
 		<ComparisonTable
 			{table}
@@ -303,56 +281,6 @@
 		flex-direction: column;
 		align-items: center;
 		width: 100%;
-	}
-
-	.filter {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		width: 100%;
-		max-width: var(--content-max);
-		margin: 0 auto;
-		font-family: sans-serif;
-		font-size: 13px;
-	}
-
-	.filter input {
-		flex: 0 1 18rem;
-		padding: var(--space-1) var(--space-2);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		font: inherit;
-	}
-
-	.presets {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-
-	.presets a {
-		padding: var(--space-1) var(--space-2);
-		border: 1px solid var(--border-default);
-		border-radius: var(--radius-sm);
-		background: var(--surface-card);
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.presets a:hover {
-		border-color: var(--accent);
-	}
-
-	.presets a.active {
-		background: var(--surface-accent-soft);
-		border-color: var(--accent);
-	}
-
-	/* Pushed to the far end so it does not move as the presets wrap. */
-	.count {
-		margin-left: auto;
-		color: var(--ink-muted);
 	}
 
 	h3 {
