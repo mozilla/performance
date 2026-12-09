@@ -12,9 +12,14 @@
  * know about, which is what makes "no console errors" mean something.
  */
 import { expect, test as base, type Page, type Route } from '@playwright/test';
-import { MOZPERFTEST_FRAMEWORK, TESTS as ANDROID_TESTS } from '../src/lib/android/config';
+import {
+	DEVICES as ANDROID_DEVICES,
+	MOZPERFTEST_FRAMEWORK,
+	TESTS as ANDROID_TESTS
+} from '../src/lib/android/config';
 import { FRAMEWORK } from '../src/lib/api/treeherder';
 import { OTHER_ENGINE } from '../src/lib/ml/engine';
+import { PLATFORMS as SPEEDOMETER_PLATFORMS } from '../src/lib/speedometer/config';
 import { CHARTS as NETWORKING_CHARTS } from '../src/lib/networking/config';
 import {
 	CHANNEL_URLS,
@@ -217,6 +222,78 @@ function seriesResponse(signatureId: number, days: number) {
 	});
 
 	return [{ signature_id: signatureId, framework_id: 13, suite: 'stub', data }];
+}
+
+// --- performance-data snapshots ---------------------------------------------
+
+interface SnapshotSpec {
+	frameworks: readonly number[];
+	platforms: readonly string[];
+	include(signature: { suite: string; test?: string; application: string }): boolean;
+}
+
+/**
+ * A Treeherder snapshot from mozilla/performance-data, built from the same
+ * signatures and series the Treeherder stubs above serve. So a page reads the
+ * same points, revisions and job ids whichever of the two it reads, and a
+ * click on a snapshot point opens the same job's recordings.
+ *
+ * Canonical signatures only, as the snapshot scripts keep: no profiled
+ * variant.
+ */
+function snapshotRows({ frameworks, platforms, include }: SnapshotSpec) {
+	const rows = [];
+	for (const framework of frameworks) {
+		for (const platform of platforms) {
+			for (const sig of Object.values(signatureResponse(framework, platform)) as Array<
+				SignatureSpec & { machine_platform: string; extra_options: string[] }
+			>) {
+				if (sig.extra_options.length > 0 || !include(sig)) continue;
+				for (const point of seriesResponse(sig.id, 365)[0].data) {
+					rows.push({
+						date: `${point.push_timestamp}Z`,
+						test: sig.test ?? '',
+						suite: sig.suite,
+						platform,
+						application: sig.application,
+						signature_id: sig.id,
+						value: point.value,
+						job_id: point.job_id,
+						revision: point.revision,
+						worker_id: point.machine_name
+					});
+				}
+			}
+		}
+	}
+	return rows;
+}
+
+const SPEEDOMETER_SNAPSHOT: SnapshotSpec = {
+	frameworks: [FRAMEWORK.browsertime],
+	platforms: SPEEDOMETER_PLATFORMS.flatMap((platform) => [
+		...platform.platforms,
+		...(platform.safariPlatform ? [platform.safariPlatform] : [])
+	]),
+	include: (sig) => sig.suite === 'speedometer3'
+};
+
+const ANDROID_SNAPSHOT: SnapshotSpec = {
+	frameworks: [FRAMEWORK.browsertime, MOZPERFTEST_FRAMEWORK],
+	platforms: ANDROID_DEVICES.map((device) => device.platform),
+	include: (sig) => ANDROID_TESTS.some((test) => test.suite === sig.suite && test.test === sig.test)
+};
+
+/** Serve rows in the gzipped Redash shape the snapshot files use. */
+async function gzippedRows(route: Route, rows: unknown[]) {
+	const body = JSON.stringify({ query_result: { data: { rows } } });
+	const gzipped = new Response(
+		new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))
+	);
+	await route.fulfill({
+		contentType: 'application/gzip',
+		body: Buffer.from(await gzipped.arrayBuffer())
+	});
 }
 
 // --- Redash ---------------------------------------------------------------
@@ -685,15 +762,18 @@ export async function stubApis(page: Page): Promise<Stubs> {
 				}
 			}
 		}
-		const body = JSON.stringify({ query_result: { data: { rows } } });
-		const gzipped = new Response(
-			new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))
-		);
-		await route.fulfill({
-			contentType: 'application/gzip',
-			body: Buffer.from(await gzipped.arrayBuffer())
-		});
+		await gzippedRows(route, rows);
 	});
+
+	for (const [file, spec] of [
+		['speedometer-data', SPEEDOMETER_SNAPSHOT],
+		['android-data', ANDROID_SNAPSHOT]
+	] as const) {
+		const rows = snapshotRows(spec);
+		await page.route(new RegExp(`performance-data/.*${file}\\.json\\.gz$`), (route) =>
+			gzippedRows(route, rows)
+		);
+	}
 
 	// Fonts and icons: not worth a network round trip, and Google Fonts is a
 	// third party we should not be contacting from a test run.
@@ -719,6 +799,10 @@ export async function stubApis(page: Page): Promise<Stubs> {
 export const test = base.extend<{ stubs: Stubs }>({
 	stubs: [
 		async ({ page }, use) => {
+			// The page's clock starts at the fixtures' clock. The snapshots are
+			// filtered to the last N days of the page's own Date.now(), so on a real
+			// clock every generated date would be too old to show.
+			await page.clock.setSystemTime(NOW);
 			const stubs = await stubApis(page);
 			await use(stubs);
 			expect(stubs.consoleErrors, 'console errors').toEqual([]);

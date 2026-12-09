@@ -17,10 +17,13 @@
 	import { axisLabel, deviceByKey, DEVICES, testByKey, TESTS } from '#lib/android/config.js';
 	import {
 		ALERT_WINDOW_DAYS,
+		androidSnapshotMeasurements,
+		fetchAndroidSnapshot,
 		loadAndroidMeasurements,
 		loadAndroidSignatures,
 		rowKeyFor,
 		signaturesForTest,
+		snapshotCovers,
 		TABLE_WINDOW_DAYS,
 		testsWithData
 	} from '#lib/android/data.js';
@@ -67,9 +70,22 @@
 	const replicates = $derived(view.replicates);
 	const showAlerts = $derived(view.alerts);
 
-	const signatures = resource((signal) => loadAndroidSignatures(deviceKey, repository, signal));
+	// The default view reads the performance-data snapshot: one download for
+	// the chart and the table. Other views read Treeherder.
+	const chartFromSnapshot = $derived(snapshotCovers(range, repository, replicates));
+	const tableFromSnapshot = $derived(snapshotCovers(TABLE_WINDOW_DAYS, repository, false));
+
+	const signatures = resource(async (signal) => {
+		if (chartFromSnapshot && tableFromSnapshot) return [];
+		return loadAndroidSignatures(deviceKey, repository, signal);
+	});
 
 	const chartData = resource(async (signal) => {
+		if (chartFromSnapshot) {
+			// Read before the await, so the resource depends on them.
+			const [key, days, selected] = [deviceKey, range, test];
+			return androidSnapshotMeasurements(await fetchAndroidSnapshot(), key, days, selected);
+		}
 		const all = signatures.value;
 		if (!all) return [];
 		return loadAndroidMeasurements(signaturesForTest(all, test), range, replicates, signal);
@@ -78,6 +94,10 @@
 	// The table is a fixed 30-day window regardless of the chart range, so that
 	// changing the range does not silently change what "7 day average" averages.
 	const tableData = resource(async (signal) => {
+		if (tableFromSnapshot) {
+			const key = deviceKey;
+			return androidSnapshotMeasurements(await fetchAndroidSnapshot(), key, TABLE_WINDOW_DAYS);
+		}
 		const all = signatures.value;
 		if (!all) return [];
 		return loadAndroidMeasurements(all, TABLE_WINDOW_DAYS, false, signal);
