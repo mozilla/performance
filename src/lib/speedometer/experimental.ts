@@ -114,6 +114,13 @@ export const SPEEDOMETER_EXPERIMENTAL: SpeedometerSuite = {
 			description:
 				'Updated the experimental workloads to Speedometer revision 5a44ae9c; scores before and after are not comparable',
 			url: 'https://bugzilla.mozilla.org/show_bug.cgi?id=2094111'
+		},
+		{
+			date: '2026-12-09T14:56:38Z',
+			label: 'Bug 2103130',
+			description:
+				'Updated the experimental workloads to Speedometer revision 1d752b61; scores before and after are not comparable',
+			url: 'https://bugzilla.mozilla.org/show_bug.cgi?id=2103130'
 		}
 	],
 	perfherderUrl: (series) =>
