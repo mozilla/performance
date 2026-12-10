@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ALL_RANGE_DAYS } from './config';
 import { parseSpeedometerState, speedometerHref, toggleHidden } from './state';
 
 const at = (search: string) => new URL(`https://example.org/speedometer/${search}`);
@@ -32,9 +33,17 @@ describe('parseSpeedometerState', () => {
 		['week', 7],
 		['1month', 30],
 		['3months', 90],
-		['year', 365]
+		['year', 365],
+		['all', ALL_RANGE_DAYS]
 	])('accepts the range alias %s', (slug, days) => {
 		expect(parseSpeedometerState(at(`?range=${slug}`)).range).toBe(days);
+	});
+
+	it('writes the All range as all, not its day count', () => {
+		const url = at('');
+		const next = new URL(speedometerHref(url, { range: ALL_RANGE_DAYS }), url);
+		expect(next.searchParams.get('range')).toBe('all');
+		expect(parseSpeedometerState(next).range).toBe(ALL_RANGE_DAYS);
 	});
 
 	it('accepts the repo alias', () => {

@@ -1,5 +1,6 @@
 import { render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import { ALL_RANGE_DAYS } from '#lib/speedometer/config.js';
 import PlatformPicker from './PlatformPicker.svelte';
 import RangePicker from './RangePicker.svelte';
 
@@ -41,7 +42,8 @@ describe('RangePicker rendering', () => {
 			'/speedometer/?range=7',
 			'/speedometer/?range=30',
 			'/speedometer/?range=90',
-			'/speedometer/?range=365'
+			'/speedometer/?range=365',
+			`/speedometer/?range=${ALL_RANGE_DAYS}`
 		]);
 	});
 

@@ -3,6 +3,7 @@ import { normalizeParams } from './param-aliases';
 import { parseAndroidState } from './android/state';
 import { jetStreamHref, parseJetStreamState } from './jetstream/state';
 import { parseNavBenchState } from './navbench/state';
+import { ALL_RANGE_DAYS } from './speedometer/config';
 import { parseSpeedometerState } from './speedometer/state';
 
 const at = (path: string, query: string) =>
@@ -83,7 +84,8 @@ describe('range aliases', () => {
 		['week', 7],
 		['1month', 30],
 		['3months', 90],
-		['year', 365]
+		['year', 365],
+		['all', ALL_RANGE_DAYS]
 	] as const;
 
 	for (const [slug, days] of cases) {
@@ -111,8 +113,8 @@ describe("JetStream's range, which is spelled its own way", () => {
 		expect(parseJetStreamState(at('')).range).toBe(365);
 	});
 
-	it('reads ?range=all as a year', () => {
-		expect(parseJetStreamState(at('?range=all')).range).toBe(365);
+	it('reads ?range=all as All, like every other page', () => {
+		expect(parseJetStreamState(at('?range=all')).range).toBe(ALL_RANGE_DAYS);
 	});
 
 	it('reads ?range=1 as one month, not one day', () => {

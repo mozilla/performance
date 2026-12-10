@@ -91,6 +91,17 @@ test('parameter aliases select the requested state', async ({ page }) => {
 	await expect(page.getByRole('checkbox', { name: /autoland/i })).toBeChecked();
 });
 
+test('the All range is written as range=all', async ({ page }) => {
+	await page.goto('/speedometer');
+	await page.getByRole('link', { name: 'All', exact: true }).click();
+
+	await expect.poll(() => new URL(page.url()).searchParams.get('range')).toBe('all');
+	await expect(page.getByRole('link', { name: 'All', exact: true })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
+});
+
 test('unknown routes are not served', async ({ page }) => {
 	for (const gone of ['/unknown.html', '/unknown']) {
 		const response = await page.request.get(gone);

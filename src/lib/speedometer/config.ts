@@ -130,12 +130,20 @@ export function platformByKey(key: string): PlatformConfig {
 	return PLATFORMS.find((p) => p.key === key) ?? PLATFORMS.find((p) => p.key === DEFAULT_PLATFORM)!;
 }
 
+/**
+ * The "All" range, in days. Treeherder has no window meaning everything, but
+ * given a longer one than it retains it returns what it has: as of December
+ * 2026, back to 2025-08-14. Ten years leaves room for that to grow.
+ */
+export const ALL_RANGE_DAYS = 3650;
+
 /** Time ranges offered by the range picker, in days. */
 export const RANGES = [
 	{ days: 7, label: '1 week' },
 	{ days: 30, label: '1 month' },
 	{ days: 90, label: '3 months' },
-	{ days: 365, label: '1 year' }
+	{ days: 365, label: '1 year' },
+	{ days: ALL_RANGE_DAYS, label: 'All' }
 ] as const;
 
 export const RANGE_DAYS = RANGES.map((r) => r.days);
@@ -146,17 +154,21 @@ export const RANGE_ALIASES: Record<string, number> = {
 	week: 7,
 	'1month': 30,
 	'3months': 90,
-	year: 365
+	year: 365,
+	all: ALL_RANGE_DAYS
 };
 
-/** JetStream also accepts month counts 1 and 3, and all for a year. */
+/** JetStream also accepts month counts 1 and 3. */
 export const JETSTREAM_RANGE_ALIASES: Record<string, number> = {
-	all: 365,
+	all: ALL_RANGE_DAYS,
 	'1': 30,
 	'3': 90
 };
 
-/** Parse supported days or aliases; serialize days, omitting the page default. */
+/**
+ * Parse supported days or aliases; serialize days, omitting the page default.
+ * All is written as `all`: its day count is an implementation detail.
+ */
 export function rangeField(
 	defaultDays: number = DEFAULT_RANGE,
 	aliases: Record<string, number> = RANGE_ALIASES
@@ -170,7 +182,10 @@ export function rangeField(
 			const days = Number(raw);
 			return (RANGE_DAYS as readonly number[]).includes(days) ? days : defaultDays;
 		},
-		serialize: (days) => (days === defaultDays ? null : String(days))
+		serialize(days) {
+			if (days === defaultDays) return null;
+			return days === ALL_RANGE_DAYS ? 'all' : String(days);
+		}
 	};
 }
 
