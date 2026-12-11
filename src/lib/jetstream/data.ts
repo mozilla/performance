@@ -1,35 +1,50 @@
 import type { Measurement, Repository } from '#lib/api/treeherder.js';
 import { isSafariApplication } from '#lib/browsers.js';
+import {
+	fetchSnapshot,
+	type SnapshotRow,
+	snapshotMeasurements,
+	snapshotUrl
+} from '#lib/api/snapshot.js';
 import { loadMeasurements, loadSignatures } from '#lib/speedometer/data.js';
-import { JETSTREAM_FRAMEWORK, JETSTREAM_SUITE, platformByKey } from './config';
+import { JETSTREAM_FRAMEWORK, JETSTREAM_SUITE, platformByKey, SCORE_TEST } from './config';
 
-export const JETSTREAM_DATA_URL =
-	'https://raw.githubusercontent.com/mozilla/performance-data/refs/heads/main/jetstream-data.json.gz';
+export const JETSTREAM_DATA_URL = snapshotUrl(
+	'jetstream-data.json.gz',
+	import.meta.env.VITE_JETSTREAM_DATA_URL
+);
 
-export interface JetStreamRow {
-	date: string;
-	test: string;
-	suite: string;
-	platform: string;
-	application: string;
-	value: number;
+export type JetStreamRow = SnapshotRow;
+
+/** The snapshot holds the score since 2025 and 14 days of each subtest. */
+export const SNAPSHOT_SCORE_DAYS = 365;
+export const SNAPSHOT_SUBTEST_DAYS = 14;
+
+export function fetchJetStreamSnapshot(): Promise<JetStreamRow[]> {
+	return fetchSnapshot(JETSTREAM_DATA_URL);
 }
 
-interface RedashResult {
-	query_result: { data: { rows: JetStreamRow[] } };
+/** Whether the snapshot holds the chart for this view. */
+export function snapshotCovers(test: string, days: number, repository: Repository): boolean {
+	if (repository !== 'mozilla-central') return false;
+	return days <= (test === SCORE_TEST ? SNAPSHOT_SCORE_DAYS : SNAPSHOT_SUBTEST_DAYS);
 }
 
-export async function fetchJetStreamSnapshot(signal?: AbortSignal): Promise<JetStreamRow[]> {
-	const response = await fetch(JETSTREAM_DATA_URL, { signal });
-	if (!response.ok || !response.body) {
-		throw new Error(`${response.status} ${response.statusText} for ${JETSTREAM_DATA_URL}`);
-	}
-
-	const inflated = response.body.pipeThrough(new DecompressionStream('gzip'));
-	const text = await new Response(inflated).text();
-	const parsed = JSON.parse(text) as RedashResult;
-
-	return parsed.query_result?.data?.rows ?? [];
+/** The chart's series from the snapshot: one test, Safari from both platforms. */
+export function chartMeasurements(
+	rows: readonly JetStreamRow[],
+	platformKey: string,
+	test: string,
+	days: number
+): Measurement[] {
+	const { platforms, safariPlatform } = platformByKey(platformKey);
+	return snapshotMeasurements(rows, {
+		repository: 'mozilla-central',
+		platforms,
+		safariPlatform,
+		days,
+		include: (row) => row.test === test
+	});
 }
 
 /**

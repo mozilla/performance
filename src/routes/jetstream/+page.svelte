@@ -32,9 +32,11 @@
 		SCORE_TEST
 	} from '#lib/jetstream/config.js';
 	import {
+		chartMeasurements,
 		fetchJetStreamSnapshot,
 		loadJetStreamSeries,
 		loadJetStreamSignatures,
+		snapshotCovers,
 		testsIn,
 		toMeasurements
 	} from '#lib/jetstream/data.js';
@@ -51,8 +53,9 @@
 	const platform = $derived(platformByKey(view.os));
 
 	// The table reads the pre-aggregated snapshot: one request covering every
-	// test and browser. The chart reads Treeherder for the selected test only.
-	const snapshot = resource((signal) => fetchJetStreamSnapshot(signal));
+	// test and browser. So does the chart when the snapshot holds its view;
+	// otherwise the chart reads Treeherder for the selected test only.
+	const snapshot = resource(() => fetchJetStreamSnapshot());
 
 	const tableMeasurements = $derived(
 		snapshot.value
@@ -86,9 +89,19 @@
 	// every other subtest would be noise attributed to the wrong series.
 	const showAllAlerts = $derived(view.allAlerts && view.test === SCORE_TEST);
 
-	const signatures = resource((signal) => loadJetStreamSignatures(os, repository, signal));
+	const chartFromSnapshot = $derived(snapshotCovers(selectedTest, range, repository));
+
+	const signatures = resource(async (signal) => {
+		if (chartFromSnapshot) return [];
+		return loadJetStreamSignatures(os, repository, signal);
+	});
 
 	const chartData = resource(async (signal) => {
+		if (chartFromSnapshot) {
+			// Read before the await, so the resource depends on them.
+			const [platformKey, test, days] = [os, selectedTest, range];
+			return chartMeasurements(await fetchJetStreamSnapshot(), platformKey, test, days);
+		}
 		const all = signatures.value;
 		if (!all) return [];
 		return loadJetStreamSeries(chartSignatures(all, selectedTest), range, false, signal);
