@@ -608,6 +608,15 @@ export const ANNOTATIONS: Annotation[] = [
 		channel: 'nightly',
 		chart: 'http-android-nightly'
 	},
+	...['dns-lookup-desktop', 'http-desktop'].map((chart) => ({
+		date: '2026-09-28',
+		label: 'HEv3 rollout',
+		description: 'Happy Eyeballs v3 (HEv3) Nimbus rollout on release (Fx 157+)',
+		url: 'https://experimenter.services.mozilla.com/nimbus/happy-eyeballs-release-rollout/summary',
+		platform: 'desktop' as const,
+		channel: 'release' as const,
+		chart
+	})),
 	{
 		date: '2026-06-26',
 		label: 'Bug 2049334',
