@@ -63,7 +63,7 @@
 	// The table is only for choosing a test, so it reads the same pre-aggregated
 	// snapshot as the main JetStream page: one request for every subtest, rather
 	// than a Treeherder series per signature.
-	const snapshot = resource((signal) => fetchJetStreamSnapshot(signal));
+	const snapshot = resource(() => fetchJetStreamSnapshot());
 
 	const tableMeasurements = $derived(
 		snapshot.value
